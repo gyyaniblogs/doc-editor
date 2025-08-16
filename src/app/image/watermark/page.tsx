@@ -5,6 +5,7 @@ export default function ImageWatermarkPage() {
   const [file, setFile] = useState<File | null>(null);
   const [resultUrl, setResultUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [watermarkText, setWatermarkText] = useState<string>("Sample Watermark");
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFile(e.target.files?.[0] || null);
@@ -14,11 +15,22 @@ export default function ImageWatermarkPage() {
   const handleWatermark = async () => {
     if (!file) return;
     setLoading(true);
-    // TODO: Implement backend call
-    setTimeout(() => {
-      setResultUrl("/placeholder-watermark.jpg");
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("text", watermarkText);
+    try {
+      const response = await fetch("http://127.0.0.1:8000/image/watermark", {
+        method: "POST",
+        body: formData,
+      });
+      if (!response.ok) throw new Error("Failed to add watermark");
+      const blob = await response.blob();
+      setResultUrl(URL.createObjectURL(blob));
+    } catch (err) {
+      alert("Failed to add watermark. Please try again.");
+    } finally {
       setLoading(false);
-    }, 1500);
+    }
   };
 
   return (
@@ -30,6 +42,13 @@ export default function ImageWatermarkPage() {
         onChange={handleFileChange}
         className="mb-4"
       />
+      <input
+        type="text"
+        value={watermarkText}
+        onChange={e => setWatermarkText(e.target.value)}
+        placeholder="Watermark text"
+        className="mb-4 px-3 py-2 border rounded"
+      />
       <button
         className="px-6 py-3 bg-green-600 text-white rounded-lg font-semibold shadow hover:bg-green-700 transition mb-4 disabled:opacity-50"
         onClick={handleWatermark}
@@ -39,6 +58,9 @@ export default function ImageWatermarkPage() {
       </button>
       {resultUrl && (
         <a href={resultUrl} download className="text-green-700 underline mt-4">Download Watermarked Image</a>
+      )}
+      {resultUrl && (
+        <img src={resultUrl} alt="Watermarked" className="mt-4 max-w-xs rounded shadow" />
       )}
     </main>
   );

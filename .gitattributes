@@ -1,0 +1,22 @@
+# Handle line endings consistently
+* text=auto eol=lf
+
+# Python files → LF
+*.py text eol=lf
+
+# TypeScript & JavaScript files → LF
+*.ts text eol=lf
+*.tsx text eol=lf
+*.js text eol=lf
+*.jsx text eol=lf
+
+# Config & JSON files → LF
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.md text eol=lf
+*.sh text eol=lf
+
+# Windows-only scripts → CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf

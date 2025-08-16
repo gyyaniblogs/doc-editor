@@ -9,7 +9,7 @@ import zipfile
 import base64
 import pytesseract
 pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 from docx import Document
 import threading
 import uuid
@@ -242,7 +242,7 @@ async def compress_pdf(file: UploadFile = File(...), level: int = Form(1), mode:
         doc.save(output, deflate=False, garbage=4, clean=True, compress=True, dpi=dpi, linear=False)
     else:
         # Full compression
-        doc.save(output, deflate=deflate, garbage=4, clean=True, compress=compress, dpi=dpi, linear=True)
+        doc.save(output, deflate=deflate, garbage=4, clean=True)
     doc.close()
     output.seek(0)
     return StreamingResponse(
@@ -618,3 +618,60 @@ async def background_remove(file: UploadFile = File(...)):
     except Exception as e:
         print(f"[ERROR] Background removal failed: {e}")
         raise 
+
+@app.post("/image/watermark")
+async def add_watermark(
+    file: UploadFile = File(...),
+    text: str = Form("Sample Watermark")
+):
+    img_bytes = await file.read()
+    img = Image.open(io.BytesIO(img_bytes)).convert("RGBA")
+    watermark = Image.new("RGBA", img.size)
+    draw = ImageDraw.Draw(watermark)
+    font_size = max(20, img.size[0] // 15)
+    try:
+        font = ImageFont.truetype("arial.ttf", font_size)
+    except:
+        font = ImageFont.load_default()
+    textwidth, textheight = draw.textsize(text, font=font)
+    x = (img.size[0] - textwidth) // 2
+    y = (img.size[1] - textheight) // 2
+    draw.text((x, y), text, font=font, fill=(255, 255, 255, 128))
+    watermarked = Image.alpha_composite(img, watermark)
+    output = io.BytesIO()
+    watermarked.convert("RGB").save(output, format="JPEG", quality=90)
+    output.seek(0)
+    return StreamingResponse(output, media_type="image/jpeg", headers={"Content-Disposition": "attachment; filename=watermarked.jpg"}) 
+
+@app.post("/pdf/watermark")
+async def pdf_watermark(
+    file: UploadFile = File(...),
+    text: str = Form("Sample Watermark")
+):
+    pdf_bytes = await file.read()
+    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    for page in doc:
+        rect = page.rect
+        font_size = max(20, int(rect.width // 10))
+        # Center watermark
+        text_length = fitz.get_text_length(text, fontname="helv", fontsize=font_size)
+        x = (rect.width - text_length) / 2
+        y = rect.height / 2
+        page.insert_text(
+            (x, y),
+            text,
+            fontsize=font_size,
+            fontname="helv",
+            color=(0.7, 0.7, 0.7),
+            rotate=0,
+            render_mode=3,  # Fill text with opacity
+            overlay=True,
+            morph=None,
+            stroke_opacity=0.2,
+            fill_opacity=0.2
+        )
+    output = io.BytesIO()
+    doc.save(output)
+    doc.close()
+    output.seek(0)
+    return StreamingResponse(output, media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=watermarked.pdf"}) 
